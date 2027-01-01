@@ -11,7 +11,9 @@
 
 A small vertical shoot 'em up for the browser, in the spirit of the Atari ST and C64 classics. One level, one boss, about 75 seconds.
 
-It is an experiment with [Blood](https://github.com/anomalyco/blood), the programming language by Anomaly. All of the game logic is written in Blood and compiled to WebAssembly: movement, enemies, collisions, waves and score. JavaScript only draws the picture, plays the sound and passes the input on.
+**This is just a small AI experiment** to go with a blog post on [michaelblaess.de](https://www.michaelblaess.de/blog/) that compares the programming languages Blood and Rattle. The post is coming soon, and you will be able to play the game there. The question was how well Claude gets along with [Blood](https://github.com/anomalyco/blood), a language that had been public for ten days.
+
+All of the game logic is written in Blood and compiled to WebAssembly: movement, enemies, collisions, waves and score. JavaScript only draws the picture, plays the sound and passes the input on.
 
 ## Play locally
 

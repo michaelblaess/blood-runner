@@ -11,7 +11,9 @@
 
 Ein kleiner Weltraum-Shooter für den Browser, wie man ihn vom Atari ST und C64 kennt. Ein Level, ein Endgegner, rund 75 Sekunden.
 
-Das ist ein Experiment mit [Blood](https://github.com/anomalyco/blood), der Programmiersprache von Anomaly. Die Spiellogik ist komplett in Blood geschrieben und nach WebAssembly kompiliert: Bewegung, Gegner, Treffer, Wellen und Punkte. JavaScript zeichnet nur das Bild, spielt den Ton ab und reicht die Eingabe weiter.
+**Das ist nur ein kleines KI-Experiment** zu einem Blogbeitrag auf [michaelblaess.de](https://www.michaelblaess.de/blog/), der die Programmiersprachen Blood und Rattle vergleicht. Der Beitrag erscheint demnächst, dort kann man das Spiel dann auch spielen. Die Frage war, wie gut Claude mit [Blood](https://github.com/anomalyco/blood) zurechtkommt, einer Sprache, die erst seit zehn Tagen öffentlich ist.
+
+Die Spiellogik ist komplett in Blood geschrieben und nach WebAssembly kompiliert: Bewegung, Gegner, Treffer, Wellen und Punkte. JavaScript zeichnet nur das Bild, spielt den Ton ab und reicht die Eingabe weiter.
 
 ## Lokal spielen
 
