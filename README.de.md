@@ -7,11 +7,13 @@
 
 ---
 
-![Drei Szenen: Gegner über dem Mutterschiff, Explosionen und die mechanische Krabbe als Endgegner](docs/screenshot.jpg)
+[![Drei Szenen: Gegner über dem Mutterschiff, Explosionen und die mechanische Krabbe als Endgegner](docs/screenshot.jpg)](https://www.michaelblaess.de/spiele/blood-runner/?lang=de)
 
 Ein kleiner Weltraum-Shooter für den Browser, wie man ihn vom Atari ST und C64 kennt. Ein Level, ein Endgegner, rund 75 Sekunden.
 
-**Das ist nur ein kleines KI-Experiment** zu einem Blogbeitrag auf [michaelblaess.de](https://www.michaelblaess.de/blog/), der die Programmiersprachen Blood und Rattle vergleicht. Der Beitrag erscheint demnächst, dort kann man das Spiel dann auch spielen. Die Frage war, wie gut Claude mit [Blood](https://github.com/anomalyco/blood) zurechtkommt, einer Sprache, die erst seit zehn Tagen öffentlich ist.
+**[Blood Runner im Browser spielen](https://www.michaelblaess.de/spiele/blood-runner/?lang=de)**
+
+**Das ist nur ein kleines KI-Experiment** zu meinem Blogbeitrag [Blood vs Rattle - zwei neue Programmiersprachen im Vergleich](https://www.michaelblaess.de/blog/blood-vs-rattle/). Die Frage war, wie gut Claude mit [Blood](https://github.com/anomalyco/blood) zurechtkommt, einer Sprache, die erst seit zehn Tagen öffentlich ist.
 
 Die Spiellogik ist komplett in Blood geschrieben und nach WebAssembly kompiliert: Bewegung, Gegner, Treffer, Wellen und Punkte. JavaScript zeichnet nur das Bild, spielt den Ton ab und reicht die Eingabe weiter.
 

@@ -7,11 +7,13 @@
 
 ---
 
-![Three scenes: enemies above the mothership, explosions, and the mechanical crab as the boss](docs/screenshot.jpg)
+[![Three scenes: enemies above the mothership, explosions, and the mechanical crab as the boss](docs/screenshot.jpg)](https://www.michaelblaess.de/spiele/blood-runner/?lang=en)
 
 A small vertical shoot 'em up for the browser, in the spirit of the Atari ST and C64 classics. One level, one boss, about 75 seconds.
 
-**This is just a small AI experiment** to go with a blog post on [michaelblaess.de](https://www.michaelblaess.de/blog/) that compares the programming languages Blood and Rattle. The post is coming soon, and you will be able to play the game there. The question was how well Claude gets along with [Blood](https://github.com/anomalyco/blood), a language that had been public for ten days.
+**[Play Blood Runner in your browser](https://www.michaelblaess.de/spiele/blood-runner/?lang=en)**
+
+**This is just a small AI experiment** to go with my blog post [Blood vs Rattle - two new programming languages compared](https://www.michaelblaess.de/en/blog/blood-vs-rattle/). The question was how well Claude gets along with [Blood](https://github.com/anomalyco/blood), a language that had been public for ten days.
 
 All of the game logic is written in Blood and compiled to WebAssembly: movement, enemies, collisions, waves and score. JavaScript only draws the picture, plays the sound and passes the input on.
 
