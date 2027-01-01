@@ -1,0 +1,6 @@
+Package {
+    name: "blood-runner"
+    entry: "runner.root"
+    caps: []
+    ffi: Ffi { symbols: ["game_*"] }
+}

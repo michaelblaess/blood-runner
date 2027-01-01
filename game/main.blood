@@ -1,0 +1,414 @@
+/// Blood Runner: a small shoot 'em up. All of the game logic, with no access to anything outside.
+namespace runner
+
+pub const W: f32 = 480.0
+pub const H: f32 = 640.0
+pub const SCROLL: f32 = 70.0
+const BOSS_AT: f32 = 64.0
+const BOSS_HP: i32 = 170
+
+/// What happened in one step, as bits. The browser turns them into sound and screen shake.
+const EV_SHOT: u32 = 1
+const EV_BOOM: u32 = 2
+const EV_HURT: u32 = 4
+const EV_BIG: u32 = 8
+const EV_ITEM: u32 = 16
+const EV_BOSS: u32 = 32
+const EV_TICK: u32 = 64
+
+/// phase: 0 running, 1 won, 2 lost
+@repr(C) @derive(Copy)
+pub struct Game {
+    x: f32, y: f32, bank: f32, cool: f32, safe: f32, time: f32, done: f32
+    score: u32, lives: u32, power: u32, phase: u32, wave: u32, seed: u32, boss_hp: i32
+}
+
+/// kind: 0 scout, 1 fighter, 2 heavy, 3 turret, 4 boss
+@repr(C) @derive(Copy)
+pub struct Foe { x: f32, y: f32, x0: f32, t: f32, fire: f32, flash: f32, hp: i32, kind: u32, path: u32, on: u32 }
+
+/// side: 0 free slot, 1 player, 2 enemy, 3 power-up
+@repr(C) @derive(Copy)
+pub struct Shot { x: f32, y: f32, vx: f32, vy: f32, side: u32 }
+
+/// An explosion. The browser paints it, Blood only keeps its time.
+@repr(C) @derive(Copy)
+pub struct Boom { x: f32, y: f32, t: f32, size: f32, on: u32 }
+
+struct Wave { at: f32, kind: u32, path: u32, count: u32, x: f32, dx: f32, gap: f32 }
+
+const WAVES: [Wave; 24] = [
+    Wave { at: 2.0, kind: 0, path: 0, count: 5, x: 150.0, dx: 0.0, gap: 0.35 },
+    Wave { at: 5.5, kind: 0, path: 0, count: 5, x: 330.0, dx: 0.0, gap: 0.35 },
+    Wave { at: 9.0, kind: 0, path: 1, count: 6, x: 0.0, dx: 0.0, gap: 0.3 },
+    Wave { at: 11.5, kind: 3, path: 4, count: 2, x: 130.0, dx: 220.0, gap: 0.0 },
+    Wave { at: 13.0, kind: 1, path: 3, count: 3, x: 110.0, dx: 130.0, gap: 0.5 },
+    Wave { at: 17.0, kind: 2, path: 0, count: 1, x: 240.0, dx: 0.0, gap: 0.0 },
+    Wave { at: 19.0, kind: 0, path: 5, count: 7, x: 150.0, dx: 0.0, gap: 0.25 },
+    Wave { at: 22.0, kind: 3, path: 4, count: 3, x: 120.0, dx: 120.0, gap: 0.6 },
+    Wave { at: 24.0, kind: 1, path: 2, count: 5, x: 0.0, dx: 0.0, gap: 0.4 },
+    Wave { at: 28.0, kind: 0, path: 1, count: 6, x: 0.0, dx: 0.0, gap: 0.25 },
+    Wave { at: 28.5, kind: 0, path: 2, count: 6, x: 0.0, dx: 0.0, gap: 0.25 },
+    Wave { at: 32.0, kind: 1, path: 3, count: 4, x: 90.0, dx: 100.0, gap: 0.4 },
+    Wave { at: 35.0, kind: 2, path: 0, count: 2, x: 150.0, dx: 180.0, gap: 0.8 },
+    Wave { at: 38.0, kind: 3, path: 4, count: 4, x: 100.0, dx: 95.0, gap: 0.5 },
+    Wave { at: 39.0, kind: 0, path: 5, count: 8, x: 240.0, dx: 0.0, gap: 0.22 },
+    Wave { at: 43.0, kind: 1, path: 0, count: 5, x: 240.0, dx: 0.0, gap: 0.45 },
+    Wave { at: 46.0, kind: 0, path: 2, count: 8, x: 0.0, dx: 0.0, gap: 0.22 },
+    Wave { at: 48.0, kind: 1, path: 3, count: 5, x: 60.0, dx: 90.0, gap: 0.3 },
+    Wave { at: 51.0, kind: 2, path: 0, count: 2, x: 130.0, dx: 220.0, gap: 0.5 },
+    Wave { at: 53.0, kind: 3, path: 4, count: 3, x: 140.0, dx: 100.0, gap: 0.4 },
+    Wave { at: 55.0, kind: 0, path: 5, count: 8, x: 130.0, dx: 0.0, gap: 0.2 },
+    Wave { at: 55.5, kind: 0, path: 0, count: 6, x: 350.0, dx: 0.0, gap: 0.3 },
+    Wave { at: 58.0, kind: 1, path: 1, count: 5, x: 0.0, dx: 0.0, gap: 0.35 },
+    Wave { at: 64.0, kind: 4, path: 6, count: 1, x: 240.0, dx: 0.0, gap: 0.0 },
+]
+
+fn start_hp(kind: u32) -> i32 {
+    match kind { 0 => 1, 1 => 2, 2 => 12, 3 => 4, _ => BOSS_HP }
+}
+
+fn points(kind: u32) -> u32 {
+    match kind { 0 => 100, 1 => 200, 2 => 500, 3 => 300, _ => 10000 }
+}
+
+fn radius(kind: u32) -> f32 {
+    match kind { 0 => 18.0, 1 => 20.0, 2 => 32.0, 3 => 20.0, _ => 78.0 }
+}
+
+/// Random number from 0 to 1 (xorshift). Its state lives in the game: same seed, same run.
+@overflow(wrap)
+fn random(mut g: Game) -> f32 {
+    let s = g.seed
+    s = s ^ (s << 13)
+    s = s ^ (s >> 17)
+    s = s ^ (s << 5)
+    g.seed = s
+    (s % 1000).to_f32() / 1000.0
+}
+
+fn near(ax: f32, ay: f32, bx: f32, by: f32, r: f32) -> bool {
+    let dx = ax - bx
+    let dy = ay - by
+    dx * dx + dy * dy < r * r
+}
+
+fn explode(mut booms: [Boom], x: f32, y: f32, size: f32, delay: f32) {
+    for b in mut booms {
+        if b.on == 0 {
+            b.x = x
+            b.y = y
+            b.size = size
+            b.t = -delay
+            b.on = 1
+            return
+        }
+    }
+}
+
+fn shoot(mut shots: [Shot], x: f32, y: f32, vx: f32, vy: f32, side: u32) {
+    for s in mut shots {
+        if s.side == 0 {
+            s.x = x
+            s.y = y
+            s.vx = vx
+            s.vy = vy
+            s.side = side
+            return
+        }
+    }
+}
+
+/// A shot aimed at the player.
+fn aim(mut shots: [Shot], x: f32, y: f32, px: f32, py: f32, speed: f32) {
+    let dx = px - x
+    let dy = py - y
+    let len = std.f32.max(std.f32.sqrt(dx * dx + dy * dy), 1.0)
+    shoot(mut shots, x, y, dx / len * speed, dy / len * speed, 2)
+}
+
+fn spawn(mut foes: [Foe], w: Wave) {
+    let made = 0u32
+    for f in mut foes {
+        if made == w.count { return }
+        if f.on != 0 { continue }
+        let i = made.to_f32()
+        f.x0 = w.x + w.dx * i
+        f.x = f.x0
+        f.y = -80.0
+        f.t = 0.0 - w.gap * i
+        f.fire = 1.0 + i * 0.3
+        f.flash = 0.0
+        f.hp = start_hp(w.kind)
+        f.kind = w.kind
+        f.path = w.path
+        f.on = 1
+        made += 1
+    }
+}
+
+/// Flight paths: 0 wave, 1 from the left, 2 from the right, 3 dive, 4 on the ground, 5 loop, 6 boss
+fn fly(mut f: Foe, px: f32, dt: f32) {
+    let t = f.t
+    match f.path {
+        0 => {
+            let speed = if f.kind == 2 { 62.0 } else { 125.0 }
+            f.x = f.x0 + std.f32.sin(t * 2.0) * 70.0
+            f.y = t * speed - 40.0
+        }
+        1 => {
+            f.x = t * 185.0 - 40.0
+            f.y = 150.0 + std.f32.sin(t * 3.0) * 60.0
+        }
+        2 => {
+            f.x = W + 40.0 - t * 185.0
+            f.y = 210.0 + std.f32.sin(t * 3.0) * 60.0
+        }
+        3 => {
+            f.x += std.f32.clamp(px - f.x, -90.0, 90.0) * dt
+            f.y = t * 90.0 + t * t * 32.0 - 40.0
+        }
+        4 => { f.y = t * SCROLL - 40.0 }
+        5 => {
+            if t < 2.0 {
+                f.x = f.x0
+                f.y = t * 150.0 - 40.0
+            } else if t < 4.0 {
+                let a = (t - 2.0) * std.f32.PI
+                f.x = f.x0 + 70.0 - std.f32.cos(a) * 70.0
+                f.y = 260.0 + std.f32.sin(a) * 70.0
+            } else {
+                f.x = f.x0
+                f.y = 260.0 + (t - 4.0) * 220.0
+            }
+        }
+        _ => {
+            f.x = W / 2.0 + std.f32.sin(t * 0.8) * 130.0
+            f.y = std.f32.min(t * 60.0 - 90.0, 130.0)
+        }
+    }
+}
+
+fn fire_back(mut g: Game, mut shots: [Shot], mut f: Foe, dt: f32) {
+    if f.kind == 0 || f.y < 0.0 || f.y > H * 0.7 { return }
+    f.fire -= dt
+    if f.fire > 0.0 { return }
+    if f.kind == 4 {
+        let angry = f.hp < BOSS_HP / 2
+        f.fire = if angry { 0.75 } else { 1.15 }
+        for i in 0..5 {
+            let a = (i.to_f32() - 2.0) * 0.3 + (random(mut g) - 0.5) * 0.2
+            shoot(mut shots, f.x, f.y + 60.0, std.f32.sin(a) * 190.0, std.f32.cos(a) * 190.0, 2)
+        }
+        if angry {
+            aim(mut shots, f.x - 62.0, f.y + 30.0, g.x, g.y, 240.0)
+            aim(mut shots, f.x + 62.0, f.y + 30.0, g.x, g.y, 240.0)
+        }
+        return
+    }
+    f.fire = 1.7 + random(mut g)
+    aim(mut shots, f.x, f.y + 10.0, g.x, g.y, 185.0)
+}
+
+fn hurt(mut g: Game, mut booms: [Boom]) -> u32 {
+    if g.safe > 0.0 || g.phase != 0 { return 0 }
+    explode(mut booms, g.x, g.y, 70.0, 0.0)
+    g.safe = 2.5
+    g.power = 1
+    g.lives -= 1
+    if g.lives == 0 {
+        g.phase = 2
+        g.done = 0.0
+        explode(mut booms, g.x - 14.0, g.y + 10.0, 60.0, 0.15)
+        explode(mut booms, g.x + 16.0, g.y - 8.0, 80.0, 0.3)
+        return EV_HURT | EV_BIG
+    }
+    EV_HURT
+}
+
+fn kill(mut g: Game, mut shots: [Shot], mut booms: [Boom], mut f: Foe) -> u32 {
+    f.on = 0
+    g.score += points(f.kind)
+    if f.kind == 4 {
+        g.phase = 1
+        g.done = 0.0
+        for i in 0..14 {
+            let x = f.x + (random(mut g) - 0.5) * 190.0
+            let y = f.y + (random(mut g) - 0.5) * 120.0
+            explode(mut booms, x, y, 60.0 + random(mut g) * 70.0, i.to_f32() * 0.13)
+        }
+        return EV_BIG
+    }
+    explode(mut booms, f.x, f.y, radius(f.kind) * 2.2, 0.0)
+    if f.kind == 2 {
+        shoot(mut shots, f.x, f.y, 0.0, 85.0, 3)
+        return EV_BIG
+    }
+    EV_BOOM
+}
+
+/// Moves the player. keys: 1 left, 2 right, 4 up, 8 down, 16 a finger or mouse points at (tx, ty)
+fn steer(mut g: Game, keys: u32, tx: f32, ty: f32, dt: f32) {
+    let dx = 0.0f32
+    let dy = 0.0f32
+    if keys & 1 != 0 { dx -= 1.0 }
+    if keys & 2 != 0 { dx += 1.0 }
+    if keys & 4 != 0 { dy -= 1.0 }
+    if keys & 8 != 0 { dy += 1.0 }
+    if keys & 16 != 0 {
+        dx = std.f32.clamp((tx - g.x) / 22.0, -1.0, 1.0)
+        dy = std.f32.clamp((ty - g.y) / 22.0, -1.0, 1.0)
+    }
+    g.x = std.f32.clamp(g.x + dx * 330.0 * dt, 26.0, W - 26.0)
+    g.y = std.f32.clamp(g.y + dy * 290.0 * dt, 60.0, H - 36.0)
+    g.bank += (dx - g.bank) * std.f32.min(dt * 10.0, 1.0)
+}
+
+fn player_fire(mut g: Game, mut shots: [Shot], dt: f32) -> u32 {
+    g.cool -= dt
+    if g.cool > 0.0 { return 0 }
+    g.cool = 0.15
+    shoot(mut shots, g.x - 9.0, g.y - 24.0, 0.0, -620.0, 1)
+    shoot(mut shots, g.x + 9.0, g.y - 24.0, 0.0, -620.0, 1)
+    if g.power >= 2 {
+        shoot(mut shots, g.x - 18.0, g.y - 12.0, -130.0, -600.0, 1)
+        shoot(mut shots, g.x + 18.0, g.y - 12.0, 130.0, -600.0, 1)
+    }
+    if g.power >= 3 {
+        shoot(mut shots, g.x - 22.0, g.y - 6.0, -270.0, -540.0, 1)
+        shoot(mut shots, g.x + 22.0, g.y - 6.0, 270.0, -540.0, 1)
+    }
+    EV_SHOT
+}
+
+@export("game_start")
+pub fn start(mut g: Game, mut foes: [Foe], mut shots: [Shot], mut booms: [Boom], seed: u32) {
+    g = Game {
+        x: W / 2.0, y: H - 90.0, bank: 0.0, cool: 0.6, safe: 1.5, time: 0.0, done: 0.0
+        score: 0, lives: 3, power: 1, phase: 0, wave: 0, seed: seed | 1, boss_hp: 0
+    }
+    for f in mut foes { f.on = 0 }
+    for s in mut shots { s.side = 0 }
+    for b in mut booms { b.on = 0 }
+}
+
+/// One step of the game. Returns what happened.
+@export("game_step")
+pub fn step(
+    mut g: Game, mut foes: [Foe], mut shots: [Shot], mut booms: [Boom],
+    keys: u32, tx: f32, ty: f32, dt: f32,
+) -> u32 {
+    let events = 0u32
+    g.time += dt
+    g.safe = std.f32.max(g.safe - dt, 0.0)
+    if g.phase == 0 {
+        steer(mut g, keys, tx, ty, dt)
+        events = events | player_fire(mut g, mut shots, dt)
+        while g.wave.to_u64() < WAVES.len() && WAVES[g.wave.to_u64()].at <= g.time {
+            let w = WAVES[g.wave.to_u64()]
+            spawn(mut foes, w)
+            if w.kind == 4 { events = events | EV_BOSS }
+            g.wave += 1
+        }
+    } else {
+        g.done += dt
+        if g.phase == 1 { g.y -= dt * g.done * 260.0 }
+    }
+
+    g.boss_hp = 0
+    for f in mut foes {
+        if f.on == 0 { continue }
+        f.t += dt
+        if f.t < 0.0 { continue }
+        f.flash = std.f32.max(f.flash - dt, 0.0)
+        fly(mut f, g.x, dt)
+        if f.y > H + 60.0 || (f.path == 1 && f.x > W + 50.0) || (f.path == 2 && f.x < -50.0) {
+            f.on = 0
+            continue
+        }
+        if g.phase == 0 { fire_back(mut g, mut shots, mut f, dt) }
+        for s in mut shots {
+            if s.side == 1 && f.on != 0 && near(s.x, s.y, f.x, f.y, radius(f.kind) + 5.0) {
+                s.side = 0
+                f.hp -= 1
+                f.flash = 0.08
+                events = events | EV_TICK
+                if f.hp <= 0 { break }
+            }
+        }
+        if f.hp <= 0 { events = events | kill(mut g, mut shots, mut booms, mut f) }
+        // Turrets stand on the ground, the player simply flies over them
+        if f.on != 0 && f.kind != 3 && near(g.x, g.y, f.x, f.y, radius(f.kind) + 11.0) {
+            let e = hurt(mut g, mut booms)
+            events = events | e
+            if e != 0 && f.kind < 2 { events = events | kill(mut g, mut shots, mut booms, mut f) }
+        }
+        if f.kind == 4 && f.on != 0 { g.boss_hp = f.hp }
+    }
+
+    for s in mut shots {
+        if s.side == 0 { continue }
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        if s.y < -20.0 || s.y > H + 20.0 || s.x < -20.0 || s.x > W + 20.0 || (s.side == 2 && g.phase == 1) {
+            s.side = 0
+        } else if s.side == 2 && near(s.x, s.y, g.x, g.y, 13.0) {
+            let e = hurt(mut g, mut booms)
+            if e != 0 { s.side = 0 }
+            events = events | e
+        } else if s.side == 3 && g.phase == 0 && near(s.x, s.y, g.x, g.y, 34.0) {
+            s.side = 0
+            g.power = if g.power < 3 { g.power + 1 } else { 3 }
+            g.score += 1000
+            events = events | EV_ITEM
+        }
+    }
+    for b in mut booms {
+        if b.on == 0 { continue }
+        b.t += dt
+        if b.t > 1.1 { b.on = 0 }
+    }
+    events
+}
+
+/// Keep-alive root for the exports. Tells the browser how much of the boss is left, from 0 to 1.
+@export("game_root")
+pub fn root(boss_hp: i32) -> f32 { boss_hp.to_f32() / BOSS_HP.to_f32() }
+
+fn empty_foe() -> Foe { Foe { x: 0.0, y: 0.0, x0: 0.0, t: 0.0, fire: 9.0, flash: 0.0, hp: 1, kind: 0, path: 0, on: 0 } }
+fn empty_shot() -> Shot { Shot { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, side: 0 } }
+fn empty_boom() -> Boom { Boom { x: 0.0, y: 0.0, t: 0.0, size: 0.0, on: 0 } }
+fn empty_game() -> Game {
+    Game { x: 0.0, y: 0.0, bank: 0.0, cool: 0.0, safe: 0.0, time: 0.0, done: 0.0, score: 0, lives: 0, power: 0, phase: 0, wave: 0, seed: 1, boss_hp: 0 }
+}
+
+test "the player never leaves the screen" {
+    let g = empty_game()
+    for _i in 0..300 { steer(mut g, 2, 0.0, 0.0, 0.016) }
+    assert g.x == W - 26.0
+}
+
+test "a hit costs one life and gives a short protection" {
+    let g = empty_game()
+    let booms = [empty_boom(); 4]
+    g.lives = 3
+    let _ = hurt(mut g, mut booms)
+    let _ = hurt(mut g, mut booms)
+    assert g.lives == 2
+}
+
+test "the last life ends the game" {
+    let g = empty_game()
+    let booms = [empty_boom(); 4]
+    g.lives = 1
+    let _ = hurt(mut g, mut booms)
+    assert g.phase == 2
+}
+
+test "a wave brings as many ships as it says" {
+    let foes = [empty_foe(); 48]
+    spawn(mut foes, WAVES[0])
+    let n = 0u32
+    for f in foes { n += f.on }
+    assert n == WAVES[0].count
+}

@@ -1,0 +1,5 @@
+# WebAssembly needs 'wasm-unsafe-eval'. Applies to this folder only.
+AddType application/wasm .wasm
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+</IfModule>

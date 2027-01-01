@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Blood Runner - ein kleines Spiel in Blood</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="game.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" width="480" height="640" aria-label="Spielfeld von Blood Runner"></canvas>
+  <div id="panel">
+    <h1>Blood Runner</h1>
+    <p id="text">Flieg über das Mutterschiff und hol Dir am Ende die Krabbe.</p>
+    <button id="start" type="button" disabled>Lädt ...</button>
+    <p id="keys">Pfeiltasten oder WASD, am Handy mit dem Finger ziehen.
+Geschossen wird von selbst. P macht Pause, M schaltet den Ton aus.</p>
+    <p id="links"><a id="blog" href="/blog/blood-vs-rattle/">Zum Blogbeitrag</a> <a id="imprint" href="/impressum/">Impressum</a> <a id="privacy" href="/datenschutz/">Datenschutz</a></p>
+  </div>
+  <button id="sound" type="button" aria-pressed="true" aria-label="Ton">Ton an</button>
+</main>
+<script type="module" src="game.js"></script>
+</body>
+</html>
